@@ -77,6 +77,35 @@ modbus_controller:
     modbus_id: modbus0
     update_interval: 5min
 
+time:
+  - platform: sntp
+    id: sntp_time
+
+button:
+  # Sets the inverter clock from SNTP, so its "today" counters roll over at local midnight
+  - platform: template
+    name: "Sync Clock"
+    id: sync_clock
+    icon: mdi:clock-check-outline
+    entity_category: config
+    on_press:
+      - lambda: |-
+          auto now = id(sntp_time).now();
+          if (!now.is_valid()) {
+            ESP_LOGW("srne", "Time isn't synced yet, not setting the inverter clock");
+            return;
+          }
+          // 0x020C-0x020E, one byte each: year (2 digits) and month, day and hour, minute and second
+          std::vector<uint16_t> values = {
+              (uint16_t) ((now.year % 100) << 8 | now.month),
+              (uint16_t) (now.day_of_month << 8 | now.hour),
+              (uint16_t) (now.minute << 8 | now.second),
+          };
+          id(inverter0_slow)->queue_command(
+              modbus_controller::ModbusCommandItem::create_write_multiple_command(id(inverter0_slow), 0x020C, 3, values));
+      # Read the clock back right away
+      - component.update: inverter0_slow
+
 sensor:
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -884,4 +913,21 @@ text_sensor:
     register_type: holding
     response_size: 40
     icon: mdi:barcode
+    entity_category: diagnostic
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    name: "Clock"
+    id: inverter_clock
+    address: 0x020C
+    register_type: holding
+    response_size: 6
+    raw_encode: HEXBYTES
+    lambda: |-
+      uint16_t ym = modbus::helpers::word_from_hex_str(x, 0);
+      uint16_t dh = modbus::helpers::word_from_hex_str(x, 2);
+      uint16_t ms = modbus::helpers::word_from_hex_str(x, 4);
+      return str_sprintf("20%02u-%02u-%02u %02u:%02u:%02u", (unsigned) (ym >> 8), (unsigned) (ym & 0xFF),
+                         (unsigned) (dh >> 8), (unsigned) (dh & 0xFF), (unsigned) (ms >> 8), (unsigned) (ms & 0xFF));
+    icon: mdi:clock-outline
     entity_category: diagnostic
