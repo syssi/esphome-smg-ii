@@ -424,7 +424,7 @@ sensor:
     value_type: U_WORD
     device_class: duration
 
-# Battery voltages are 12 V equivalents in 0.1 V: x * 0.2 (18-31 V, 0.2 V steps) for 24 V, x * 0.4 for 48 V
+# Battery voltages are 12 V equivalents in 0.1 V (x * 0.2 on 24 V, x * 0.4 on 48 V); ranges from HF manual V7.0, 4.2
 number:
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -435,8 +435,8 @@ number:
     register_type: holding
     unit_of_measurement: "V"
     entity_category: config
-    min_value: 20
-    max_value: 30
+    min_value: 22
+    max_value: 26
     step: 0.2
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
@@ -451,7 +451,7 @@ number:
     register_type: holding
     unit_of_measurement: "V"
     entity_category: config
-    min_value: 20
+    min_value: 24
     max_value: 30
     step: 0.2
     lambda: "return x * 0.2;"
@@ -468,7 +468,7 @@ number:
     unit_of_measurement: "V"
     entity_category: config
     min_value: 24
-    max_value: 31
+    max_value: 29.2
     step: 0.2
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
@@ -501,7 +501,7 @@ number:
     register_type: holding
     unit_of_measurement: "min"
     entity_category: config
-    min_value: 10
+    min_value: 5
     max_value: 900
     step: 5
     device_class: duration
@@ -549,7 +549,7 @@ number:
     unit_of_measurement: "V"
     entity_category: config
     min_value: 20
-    max_value: 28
+    max_value: 26
     step: 0.2
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
@@ -565,7 +565,7 @@ number:
     unit_of_measurement: "V"
     entity_category: config
     min_value: 20
-    max_value: 28
+    max_value: 24
     step: 0.2
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
@@ -581,7 +581,7 @@ number:
     unit_of_measurement: "V"
     entity_category: config
     min_value: 20
-    max_value: 27.2
+    max_value: 26
     step: 0.2
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
