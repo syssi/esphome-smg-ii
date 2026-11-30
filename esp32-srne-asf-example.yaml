@@ -567,7 +567,7 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 1
     device_class: energy
-    state_class: total
+    state_class: total_increasing
     filters:
       - multiply: 0.1
 
@@ -581,7 +581,7 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 1
     device_class: energy
-    state_class: total
+    state_class: total_increasing
     filters:
       - multiply: 0.1
 
@@ -595,7 +595,7 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 1
     device_class: energy
-    state_class: total
+    state_class: total_increasing
     filters:
       - multiply: 0.1
 
