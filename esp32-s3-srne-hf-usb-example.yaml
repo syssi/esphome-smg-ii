@@ -86,6 +86,7 @@ sensor:
     unit_of_measurement: "%"
     value_type: U_WORD
     device_class: battery
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -99,6 +100,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: voltage
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -112,6 +114,7 @@ sensor:
     filters:
       - multiply: -0.1
     device_class: current
+    state_class: measurement
 
   - platform: template
     name: "Battery Power"
@@ -121,6 +124,7 @@ sensor:
       return (id(battery_voltage).state * id(battery_current).state);
     accuracy_decimals: 1
     device_class: power
+    state_class: measurement
     update_interval: 1s
 
   - platform: modbus_controller
@@ -133,6 +137,7 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 1
     device_class: power
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -146,6 +151,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: voltage
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -159,6 +165,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: current
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -172,16 +179,19 @@ sensor:
     filters:
       - multiply: 0.01
     device_class: frequency
+    state_class: measurement
 
+  # V x I is apparent power: there's no active grid power register (0x023A returns exception 2)
   - platform: template
-    name: "Grid Power"
-    id: grid_power
-    unit_of_measurement: "W"
+    name: "Grid Apparent Power"
+    id: grid_apparent_power
+    unit_of_measurement: "VA"
     accuracy_decimals: 0
     update_interval: 1s
     lambda: |-
       return (id(grid_voltage).state * id(grid_current).state);
-    device_class: power
+    device_class: apparent_power
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -195,6 +205,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: voltage
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -208,6 +219,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: current
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -221,6 +233,7 @@ sensor:
     filters:
       - multiply: 0.01
     device_class: frequency
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -234,6 +247,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: current
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -245,6 +259,7 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 0
     device_class: power
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -256,6 +271,7 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 0
     device_class: apparent_power
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -269,6 +285,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: current
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -279,6 +296,7 @@ sensor:
     register_type: holding
     value_type: U_WORD
     icon: mdi:gauge
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -287,11 +305,12 @@ sensor:
     address: 0x220
     unit_of_measurement: "°C"
     register_type: holding
-    value_type: U_WORD
+    value_type: S_WORD
     accuracy_decimals: 1
     filters:
       - multiply: 0.1
     device_class: temperature
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -300,11 +319,12 @@ sensor:
     address: 0x221
     unit_of_measurement: "°C"
     register_type: holding
-    value_type: U_WORD
+    value_type: S_WORD
     accuracy_decimals: 1
     filters:
       - multiply: 0.1
     device_class: temperature
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -313,11 +333,12 @@ sensor:
     address: 0x222
     unit_of_measurement: "°C"
     register_type: holding
-    value_type: U_WORD
+    value_type: S_WORD
     accuracy_decimals: 1
     filters:
       - multiply: 0.1
     device_class: temperature
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -407,7 +428,7 @@ sensor:
     value_type: U_WORD
     device_class: duration
 
-# Battery voltages are 0.1 V per 12 V of battery (x * 0.2 for 24 V, x * 0.4 for 48 V); ranges are the HF2430U60-100's
+# Battery voltages are 12 V equivalents in 0.1 V: x * 0.2 (18-31 V, 0.2 V steps) for 24 V, x * 0.4 for 48 V
 number:
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -420,7 +441,7 @@ number:
     entity_category: config
     min_value: 20
     max_value: 30
-    step: 0.1
+    step: 0.2
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
     device_class: voltage
@@ -436,7 +457,7 @@ number:
     entity_category: config
     min_value: 20
     max_value: 30
-    step: 0.1
+    step: 0.2
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
     device_class: voltage
@@ -451,7 +472,7 @@ number:
     unit_of_measurement: "V"
     entity_category: config
     min_value: 24
-    max_value: 31.6
+    max_value: 31
     step: 0.2
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
@@ -473,6 +494,21 @@ number:
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
     device_class: voltage
+
+  # Boost charge time is E012: E00F is the discharge cut-off SOC, used only with BMS communication
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Boost Charging Maximum Time"
+    id: boost_charging_max_time
+    address: 0xE012
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "min"
+    entity_category: config
+    min_value: 10
+    max_value: 900
+    step: 5
+    device_class: duration
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -501,7 +537,7 @@ number:
     unit_of_measurement: "V"
     entity_category: config
     min_value: 22
-    max_value: 31.2
+    max_value: 31
     step: 0.2
     lambda: "return x * 0.2;"
     write_lambda: "return x * 5;"
@@ -617,9 +653,9 @@ select:
     address: 0xE20F
     value_type: U_WORD
     optionsmap:
-      "Solar and Utility": 0
+      "Solar-Utility": 0
       "Utility-Solar": 1
-      "Solar-Utility": 2
+      "Solar and Utility": 2
       "Solar Only": 3
     entity_category: config
     icon: mdi:cog
