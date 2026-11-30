@@ -510,7 +510,7 @@ sensor:
 number:
   - platform: modbus_controller
     modbus_controller_id: inverter0
-    name: "Battery to grid voltage"
+    name: "Battery to Grid Voltage"
     id: battery_to_grid_voltage
     address: 0xE01B
     value_type: U_WORD
@@ -526,7 +526,7 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
-    name: "Grid to battery voltage"
+    name: "Grid to Battery Voltage"
     id: grid_to_battery_voltage
     address: 0xE022
     value_type: U_WORD
