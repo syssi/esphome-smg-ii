@@ -71,9 +71,13 @@ modbus_controller:
     modbus_id: modbus0
     update_interval: 10s
 
-sensor:
-  # Software/Hardware Version (0x014/0x016) don't respond on the HF2430U60-100
+  # Static values and lifetime totals: polled less often to keep the 9600 baud link free
+  - id: inverter0_slow
+    address: 0x01
+    modbus_id: modbus0
+    update_interval: 5min
 
+sensor:
   - platform: modbus_controller
     modbus_controller_id: inverter0
     name: "Battery SOC"
@@ -357,6 +361,29 @@ sensor:
     value_type: U_WORD
     icon: mdi:battery-arrow-down-outline
 
+  # Lifetime totals are 2 registers, low word first, like the energy totals below
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    id: battery_charge_total
+    name: "Battery Charge Total"
+    address: 0xF034
+    unit_of_measurement: "Ah"
+    register_type: holding
+    value_type: U_DWORD_R
+    state_class: total_increasing
+    icon: mdi:battery-arrow-up-outline
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    id: battery_discharge_total
+    name: "Battery Discharge Total"
+    address: 0xF036
+    unit_of_measurement: "Ah"
+    register_type: holding
+    value_type: U_DWORD_R
+    state_class: total_increasing
+    icon: mdi:battery-arrow-down-outline
+
   # Daily counters reset every day: `total` would make Home Assistant record each reset as negative energy
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -424,6 +451,31 @@ sensor:
     register_type: holding
     value_type: U_WORD
     device_class: duration
+
+  # Lifetime hours with the output on battery (inverter mode) and on grid (bypass)
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    id: battery_operation_time
+    name: "Battery Operation Time"
+    address: 0xF04A
+    unit_of_measurement: "h"
+    register_type: holding
+    value_type: U_WORD
+    device_class: duration
+    state_class: total_increasing
+    entity_category: diagnostic
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    id: grid_operation_time
+    name: "Grid Operation Time"
+    address: 0xF04B
+    unit_of_measurement: "h"
+    register_type: holding
+    value_type: U_WORD
+    device_class: duration
+    state_class: total_increasing
+    entity_category: diagnostic
 
 # Battery voltages are 12 V equivalents in 0.1 V (x * 0.2 on 24 V, x * 0.4 on 48 V); ranges from the V8.2 manual, 4.2
 number:
@@ -753,3 +805,83 @@ text_sensor:
       }
       return std::string("Unknown");
     icon: mdi:battery-charging
+
+  # Up to 4 active fault codes (0 = none), named as in section 6.2 of the HF manual V8.2.
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: fault
+    name: "Fault"
+    address: 0x0204
+    register_type: holding
+    response_size: 8
+    raw_encode: HEXBYTES
+    lambda: |-
+      std::string out;
+      for (uint8_t i = 0; i < 4; i++) {
+        uint16_t code = modbus::helpers::word_from_hex_str(x, i * 2);
+        if (code == 0) continue;
+        const char *name;
+        switch (code) {
+          case 1: name = "Battery undervoltage alarm"; break;
+          case 2: name = "Battery discharge overcurrent (software)"; break;
+          case 3: name = "Battery not connected"; break;
+          case 4: name = "Battery undervoltage, discharge stopped"; break;
+          case 5: name = "Battery overcurrent (hardware)"; break;
+          case 6: name = "Charging overvoltage"; break;
+          case 7: name = "Bus overvoltage (hardware)"; break;
+          case 8: name = "Bus overvoltage (software)"; break;
+          case 9: name = "PV overvoltage"; break;
+          case 10: name = "Buck overcurrent (software)"; break;
+          case 11: name = "Buck overcurrent (hardware)"; break;
+          case 12: name = "Mains power down"; break;
+          case 13: name = "Bypass overload"; break;
+          case 14: name = "Inverter overload"; break;
+          case 15: name = "Inverter overcurrent (hardware)"; break;
+          case 17: name = "Inverter short circuit"; break;
+          case 19: name = "Buck heat sink over temperature"; break;
+          case 20: name = "Inverter heat sink over temperature"; break;
+          case 21: name = "Fan failure"; break;
+          case 22: name = "Memory failure"; break;
+          case 23: name = "Model setting error"; break;
+          case 26: name = "AC output backfeeding the AC input"; break;
+          case 29: name = "Internal battery boost circuit failure"; break;
+          case 30: name = "BMS battery capacity below 10%"; break;
+          case 31: name = "BMS battery capacity below 5%"; break;
+          case 32: name = "BMS battery low capacity shutdown"; break;
+          case 58: name = "BMS communication fault"; break;
+          case 60: name = "BMS battery low temperature"; break;
+          case 61: name = "BMS battery over temperature"; break;
+          case 62: name = "BMS battery overcurrent"; break;
+          case 63: name = "BMS battery undervoltage"; break;
+          default: name = "Unknown"; break;
+        }
+        if (!out.empty()) out += ", ";
+        out += str_sprintf("%02u %s", (unsigned) code, name);
+      }
+      return out.empty() ? std::string("None") : out;
+    icon: mdi:alert-circle-outline
+
+  # 0x0014 is the firmware version (531 = 5.31); 0x0015 is the bootloader and 0x0016 the control board
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    name: "Firmware Version"
+    id: firmware_version
+    address: 0x0014
+    register_type: holding
+    raw_encode: HEXBYTES
+    lambda: |-
+      uint16_t v = modbus::helpers::word_from_hex_str(x, 0);
+      return str_sprintf("%u.%02u", (unsigned) (v / 100), (unsigned) (v % 100));
+    icon: mdi:chip
+    entity_category: diagnostic
+
+  # ASCII in the low byte of each register; the default ANSI raw_encode skips the zero high bytes
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    name: "Serial Number"
+    id: serial_number
+    address: 0x0035
+    register_type: holding
+    response_size: 40
+    icon: mdi:barcode
+    entity_category: diagnostic
