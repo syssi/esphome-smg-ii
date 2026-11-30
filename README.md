@@ -164,6 +164,8 @@ SRNE inverters use a different register map: [SRNE MODBUS Protocol v1.96](docs/S
 * `esp32-srne-asf-example.yaml`: SRNE ASF series via RS232
 * `esp32-s3-srne-hf-usb-example.yaml`: SRNE HF series (tested on a HF2430U60-100) via the inverter's USB port
 
+The [HF user manual V8.2](docs/SRNE.HF24.Solar.Storage.Inverter.User.Manual.V8.2.pdf) (HF2430S60-100 and HF2430U60-100) describes the panel settings, including the BMS communication settings [30], [32], [33] and [39].
+
 The HF2430U60-100's USB port is a CH340 USB-to-serial bridge, so an ESP32-S3 can read it directly through USB-OTG with ESPHome's [`usb_uart`](https://esphome.io/components/usb_uart/) component, without a RS232 module. Close the USB-OTG jumper of the ESP32-S3 DevKitC board first (see [#79](https://github.com/syssi/esphome-smg-ii/issues/79#issuecomment-3058448729)).
 
 ## Installation

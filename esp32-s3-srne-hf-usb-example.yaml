@@ -4,6 +4,7 @@
 # See https://github.com/syssi/esphome-smg-ii/issues/79#issuecomment-3058448729
 # See https://github.com/syssi/esphome-smg-ii/issues/28
 # Register map: docs/SRNE.Solar.Charge.Inverter.MODBUS.Protocol1.96.pdf
+# User manual (panel settings): docs/SRNE.HF24.Solar.Storage.Inverter.User.Manual.V8.2.pdf
 
 substitutions:
   name: srne-hf
