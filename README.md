@@ -17,6 +17,7 @@ ESPHome configuration to monitor and control a ISolar/EASUN SMG II inverter via 
 * Qoltec 53963 (supports SUF output priority)
 * Anenji 3kW-24Vdc-120Vac (supports SUF output priority)
 * Anenji 6200W-WiFi (charging priority "Utility first" probably not supported)
+* SRNE ASF and HF series (see [SRNE inverters](#srne-inverters))
 
 ## Requirements
 
@@ -155,6 +156,15 @@ Use `esp32-s2-mini-usb-a-example.yaml` as a starting point for this hardware var
 | P12 (ROUT1)  | RXD          | `rx_pin`    | `GPIO5`          | `GPIO17`      |
 | P16 (VCC)    | VCC          |             |                  |               |
 | P15 (GND)    | GND          |             |                  |               |
+
+## SRNE inverters
+
+SRNE inverters use a different register map: [SRNE MODBUS Protocol v1.96](docs/SRNE.Solar.Charge.Inverter.MODBUS.Protocol1.96.pdf) (see [#28](https://github.com/syssi/esphome-smg-ii/issues/28)).
+
+* `esp32-srne-asf-example.yaml`: SRNE ASF series via RS232
+* `esp32-s3-srne-hf-usb-example.yaml`: SRNE HF series (tested on a HF2430U60-100) via the inverter's USB port
+
+The HF2430U60-100's USB port is a CH340 USB-to-serial bridge, so an ESP32-S3 can read it directly through USB-OTG with ESPHome's [`usb_uart`](https://esphome.io/components/usb_uart/) component, without a RS232 module. Close the USB-OTG jumper of the ESP32-S3 DevKitC board first (see [#79](https://github.com/syssi/esphome-smg-ii/issues/79#issuecomment-3058448729)).
 
 ## Installation
 
