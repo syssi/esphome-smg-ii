@@ -93,6 +93,7 @@ sensor:
     unit_of_measurement: "%"
     value_type: U_WORD
     device_class: battery
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -106,6 +107,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: voltage
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -119,6 +121,7 @@ sensor:
     filters:
       - multiply: -0.1
     device_class: current
+    state_class: measurement
 
   - platform: template
     name: "Battery Power"
@@ -128,6 +131,7 @@ sensor:
       return (id(battery_voltage).state * id(battery_current).state);
     accuracy_decimals: 1
     device_class: power
+    state_class: measurement
     update_interval: 1s
 
   - platform: modbus_controller
@@ -142,6 +146,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: voltage
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -155,6 +160,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: current
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -165,6 +171,7 @@ sensor:
     register_type: holding
     value_type: U_WORD
     device_class: power
+    state_class: measurement
     accuracy_decimals: 1
 
   - platform: modbus_controller
@@ -177,6 +184,7 @@ sensor:
     value_type: U_WORD
     accuracy_decimals: 1
     device_class: power
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -190,6 +198,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: voltage
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -203,6 +212,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: current
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -213,6 +223,7 @@ sensor:
     register_type: holding
     value_type: U_WORD
     device_class: power
+    state_class: measurement
     accuracy_decimals: 1
 
   - platform: template
@@ -221,6 +232,7 @@ sensor:
     unit_of_measurement: "W"
     accuracy_decimals: 0
     device_class: power
+    state_class: measurement
     update_interval: 1s
     lambda: |-
       return (id(mppt1_power).state + id(mppt2_power).state);
@@ -259,6 +271,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: voltage
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -272,6 +285,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: current
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -285,6 +299,7 @@ sensor:
     filters:
       - multiply: 0.01
     device_class: frequency
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -298,6 +313,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: voltage
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -311,6 +327,7 @@ sensor:
     filters:
       - multiply: 0.01
     device_class: frequency
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -324,6 +341,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: current
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -337,6 +355,7 @@ sensor:
     filters:
       - multiply: 1
     device_class: power
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -350,6 +369,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: voltage
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -363,6 +383,7 @@ sensor:
     filters:
       - multiply: 0.1
     device_class: current
+    state_class: measurement
 
   - platform: template
     name: "Grid Power"
@@ -373,6 +394,7 @@ sensor:
     lambda: |-
       return (id(grid_voltage).state * id(grid_current_a).state);
     device_class: power
+    state_class: measurement
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
@@ -386,6 +408,7 @@ sensor:
     filters:
       - multiply: 1
     device_class: power
+    state_class: measurement
 
   - platform: template
     name: "Inverter Load"
@@ -396,6 +419,7 @@ sensor:
     lambda: |-
       return (id(inverter_load_a).state + id(inverter_load_b).state);
     device_class: power
+    state_class: measurement
 
 #  - platform: modbus_controller
 #    modbus_controller_id: inverter0
