@@ -651,6 +651,7 @@ number:
     write_lambda: "return x * 5;"
     device_class: voltage
 
+  # A HF2430U60-100 with battery type LF08 (0xE004 = 8) refuses writes here with Modbus exception 0x0B (permission denied)
   - platform: modbus_controller
     modbus_controller_id: inverter0
     name: "Over Discharge Delay"
