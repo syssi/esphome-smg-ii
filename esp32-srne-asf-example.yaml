@@ -63,7 +63,7 @@ time:
   - platform: sntp
 
 sensor:
-  # SoftWareVersion                                               ULong 0x0014 2 R
+  # SoftWareVersion                                               UInt  0x0014 2 R
   - platform: modbus_controller
     modbus_controller_id: srne0
     name: "software version"
@@ -73,7 +73,7 @@ sensor:
     icon: mdi:information
     entity_category: diagnostic
 
-  # HardWareVersion                                               ULong 0x0016 2 R
+  # HardWareVersion                                               UInt  0x0016 2 R
   - platform: modbus_controller
     modbus_controller_id: srne0
     name: "hardware version"
@@ -252,7 +252,7 @@ sensor:
       }
       return id(srne0_mppt1_power).state + id(srne0_mppt2_power).state;
 
-  # CurrFcode                                            0.01V    UInt  0x0204 1 R
+  # CurrFcode                                                     UInt  0x0204 4 R
   # v1.96 has the current fault codes here; not checked on an ASF
   - platform: modbus_controller
     modbus_controller_id: srne0
@@ -587,7 +587,7 @@ sensor:
 #    #   - multiply: 0.1
 #    lambda: "return x * 0.4;"
 
-  # BatSwitchDcVolt                                      0.1V     UInt  0xE01B 1 R
+  # BatSwitchDcVolt                                      0.1V     UInt  0xE01B 1 R/W
   - platform: modbus_controller
     modbus_controller_id: srne0
     name: "inverter to grid"
@@ -601,7 +601,7 @@ sensor:
     lambda: "return x * 0.4f;"
     icon: mdi:sine-wave
 
-  # BattVoltSwToInv                                      0.1V     UInt  0xE022 1 R
+  # BattVoltSwToInv                                      0.1V     UInt  0xE022 1 R/W
   - platform: modbus_controller
     modbus_controller_id: srne0
     name: "grid to inverter"
@@ -657,7 +657,7 @@ sensor:
     filters:
       - multiply: 0.1
 
-  # GeneratEnergyTotal                                   0.1kWh   UInt  0xF038 1 R
+  # GeneratEnergyTotal                                   0.1kWh   ULong 0xF038 2 R
   - platform: modbus_controller
     modbus_controller_id: srne0
     name: "accumulated solar power"
@@ -671,7 +671,7 @@ sensor:
     filters:
       - multiply: 0.1
 
-  # UsedEnergyTotal                                      0.1kWh   UInt  0xF03A 1 R
+  # UsedEnergyTotal                                      0.1kWh   ULong 0xF03A 2 R
   - platform: modbus_controller
     modbus_controller_id: srne0
     name: "accumulated load power"
@@ -685,7 +685,7 @@ sensor:
     filters:
       - multiply: 0.1
 
-  # LoadConsumLineTotal                                  0.1kWh   UInt  0xF048 1 R
+  # LoadConsumLineTotal                                  0.1kWh   ULong 0xF048 2 R
   - platform: modbus_controller
     modbus_controller_id: srne0
     name: "accumulated grid power"

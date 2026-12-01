@@ -949,7 +949,7 @@ text_sensor:
       }
       return out.empty() ? std::string("None") : out;
 
-  # SoftWareVersion                                               UInt  0x0014 1 R
+  # SoftWareVersion                                               UInt  0x0014 2 R
   # 0x0014 is the firmware version (531 = 5.31); 0x0015 is the bootloader and 0x0016 the control board
   - platform: modbus_controller
     modbus_controller_id: srne0_slow
@@ -974,7 +974,7 @@ text_sensor:
     icon: mdi:barcode
     entity_category: diagnostic
 
-  # SysDateTime                                                   UInt  0x020C 3 R
+  # SysDateTime                                                   UInt  0x020C 3 R/W
   - platform: modbus_controller
     modbus_controller_id: srne0_slow
     name: "clock"
