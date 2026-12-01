@@ -676,6 +676,7 @@ number:
       return x * 5.0f;
 
   # BatOverDischgDelayTime                               1s       UInt  0xE010 1 R/W
+  # A HF2430U60-100 with battery type LF08 (0xE004 = 8) refuses writes here with Modbus exception 0x0B (permission denied)
   - platform: modbus_controller
     modbus_controller_id: srne0
     name: "over discharge delay"
