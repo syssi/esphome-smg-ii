@@ -471,16 +471,6 @@ sensor:
     filters:
       - multiply: 0.1
 
-  - platform: modbus_controller
-    modbus_controller_id: inverter0
-    id: bypass_time
-    name: "Bypass Time"
-    address: 0xF03F
-    unit_of_measurement: "min"
-    register_type: holding
-    value_type: U_WORD
-    device_class: duration
-
   # Lifetime hours with the output on battery (inverter mode) and on grid (bypass)
   - platform: modbus_controller
     modbus_controller_id: inverter0_slow
@@ -655,6 +645,19 @@ number:
 
   - platform: modbus_controller
     modbus_controller_id: inverter0
+    name: "Over Discharge Delay"
+    address: 0xE010
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "s"
+    entity_category: config
+    min_value: 5
+    max_value: 50
+    step: 5
+    device_class: duration
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
     name: "Discharge Limit Voltage"
     id: discharge_limit_voltage
     address: 0xE00E
@@ -755,6 +758,16 @@ switch:
     name: "Overload Restart"
     register_type: holding
     address: 0xE20D
+    bitmask: 1
+    entity_category: config
+    icon: "mdi:toggle-switch"
+
+  - platform: modbus_controller
+    use_write_multiple: true
+    modbus_controller_id: inverter0
+    name: "Over Temperature Restart"
+    register_type: holding
+    address: 0xE20E
     bitmask: 1
     entity_category: config
     icon: "mdi:toggle-switch"
