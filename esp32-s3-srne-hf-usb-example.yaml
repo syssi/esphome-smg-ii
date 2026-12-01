@@ -89,22 +89,30 @@ button:
     entity_category: config
     on_press:
       then:
-        - lambda: |-
-            auto now = id(sntp_time).now();
-            if (!now.is_valid()) {
-              ESP_LOGW("srne", "Time isn't synced yet, not setting the inverter clock");
-              return;
-            }
-            // One byte each: year (2 digits) and month, day and hour, minute and second
-            std::vector<uint16_t> values = {
-                (uint16_t) ((now.year % 100) << 8 | now.month),
-                (uint16_t) (now.day_of_month << 8 | now.hour),
-                (uint16_t) (now.minute << 8 | now.second),
-            };
-            auto cmd = esphome::modbus_controller::ModbusCommandItem::create_write_multiple_command(id(srne0_slow), 0x020C, 3, values);
-            id(srne0_slow)->queue_command(cmd);
-        # Read the clock back right away
-        - component.update: srne0_slow
+        - if:
+            condition:
+              time.has_time:
+                id: sntp_time
+            then:
+              - modbus_client.write_multiple_registers:
+                  modbus_id: modbus0
+                  address: 0x01
+                  start_address: 0x020C
+                  # One byte each: year (2 digits) and month, day and hour, minute and second
+                  values: !lambda |-
+                    auto now = id(sntp_time).now();
+                    return std::vector<uint16_t>{
+                        (uint16_t) ((now.year % 100) << 8 | now.month),
+                        (uint16_t) (now.day_of_month << 8 | now.hour),
+                        (uint16_t) (now.minute << 8 | now.second),
+                    };
+                  # Read the clock back
+                  on_response:
+                    - component.update: srne0_slow
+            else:
+              - logger.log:
+                  level: WARN
+                  format: "Time isn't synced yet, not setting the inverter clock"
 
 sensor:
   # BatSoc                                               1%       UInt  0x0100 1 R
