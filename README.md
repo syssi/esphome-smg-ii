@@ -168,6 +168,8 @@ The [HF user manual V8.2](docs/SRNE.HF24.Solar.Storage.Inverter.User.Manual.V8.2
 
 The HF2430U60-100's USB port is a CH340 USB-to-serial bridge, so an ESP32-S3 can read it directly through USB-OTG with ESPHome's [`usb_uart`](https://esphome.io/components/usb_uart/) component, without a RS232 module. Close the USB-OTG jumper of the ESP32-S3 DevKitC board first (see [#79](https://github.com/syssi/esphome-smg-ii/issues/79#issuecomment-3058448729)).
 
+[`docs/SRNE_HF2430U60-100_modbus_scan_results.csv`](docs/SRNE_HF2430U60-100_modbus_scan_results.csv) lists every register that answered a read on a HF2430U60-100. Not every register in v1.96 exists on every model, and the HF2430U60-100 doesn't follow it everywhere: `0xE207` (N-PE short circuit enable, 0 or 1 in v1.96) reads 25 there. To try a register that isn't in an example yet, read it on a second `modbus_controller` with the same address. A controller merges neighbouring registers into one read, so a register the inverter rejects (Modbus exception 2) would fail the read of the sensors next to it too.
+
 ## Installation
 
 Use the `esp32-example.yaml` / `esp8266-example.yaml` as proof of concept:
