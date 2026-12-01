@@ -385,15 +385,16 @@ sensor:
     device_class: current
     state_class: measurement
 
+  # V x I is apparent power, not active power
   - platform: template
-    name: "Grid Power"
-    id: grid_power
-    unit_of_measurement: "W"
+    name: "Grid Apparent Power"
+    id: grid_apparent_power
+    unit_of_measurement: "VA"
     accuracy_decimals: 0
     update_interval: 1s
     lambda: |-
       return (id(grid_voltage).state * id(grid_current_a).state);
-    device_class: power
+    device_class: apparent_power
     state_class: measurement
 
   - platform: modbus_controller
@@ -688,7 +689,7 @@ number:
     entity_category: config
     min_value: 40
     max_value: 60
-    step: 0.1
+    step: 0.4
     lambda: "return x * 0.4;"
     write_lambda: "return x * 2.5;"
     device_class: voltage
@@ -704,7 +705,7 @@ number:
     entity_category: config
     min_value: 40
     max_value: 60
-    step: 0.1
+    step: 0.4
     lambda: "return x * 0.4;"
     write_lambda: "return x * 2.5;"
     device_class: voltage

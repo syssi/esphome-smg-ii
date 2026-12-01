@@ -17,6 +17,7 @@ ESPHome configuration to monitor and control a ISolar/EASUN SMG II inverter via 
 * Qoltec 53963 (supports SUF output priority)
 * Anenji 3kW-24Vdc-120Vac (supports SUF output priority)
 * Anenji 6200W-WiFi (charging priority "Utility first" probably not supported)
+* SRNE ASF and HF series (see [SRNE inverters](#srne-inverters))
 
 ## Requirements
 
@@ -155,6 +156,19 @@ Use `esp32-s2-mini-usb-a-example.yaml` as a starting point for this hardware var
 | P12 (ROUT1)  | RXD          | `rx_pin`    | `GPIO5`          | `GPIO17`      |
 | P16 (VCC)    | VCC          |             |                  |               |
 | P15 (GND)    | GND          |             |                  |               |
+
+## SRNE inverters
+
+SRNE inverters use a different register map: [SRNE MODBUS Protocol v1.96](docs/SRNE.Solar.Charge.Inverter.MODBUS.Protocol1.96.pdf) (see [#28](https://github.com/syssi/esphome-smg-ii/issues/28)).
+
+* `esp32-srne-asf-example.yaml`: SRNE ASF series via RS232
+* `esp32-s3-srne-hf-usb-example.yaml`: SRNE HF series (tested on a HF2430U60-100) via the inverter's USB port
+
+The [HF user manual V8.2](docs/SRNE.HF24.Solar.Storage.Inverter.User.Manual.V8.2.pdf) (HF2430S60-100 and HF2430U60-100) describes the panel settings, including the BMS communication settings [30], [32], [33] and [39].
+
+The HF2430U60-100's USB port is a CH340 USB-to-serial bridge, so an ESP32-S3 can read it directly through USB-OTG with ESPHome's [`usb_uart`](https://esphome.io/components/usb_uart/) component, without a RS232 module. Close the USB-OTG jumper of the ESP32-S3 DevKitC board first (see [#79](https://github.com/syssi/esphome-smg-ii/issues/79#issuecomment-3058448729)).
+
+[`docs/SRNE_HF2430U60-100_modbus_scan_results.csv`](docs/SRNE_HF2430U60-100_modbus_scan_results.csv) lists, by decimal address, the registers that answered a read-only scan of a HF2430U60-100. The scan skipped the serial number, the password and control registers and the fault history. Not every register in v1.96 exists on every model, and some read differently: `0xE207` reads 25 there, although v1.96 (since V1.80) defines it as a 0 or 1 switch for N-PE grounding that only some models have. To try a register that isn't in an example yet, read it on a separate `modbus_controller` with the same `address` and only that one sensor. A controller merges adjacent registers into one read, so a register the inverter rejects (Modbus exception 2) would fail the read of every register next to it.
 
 ## Installation
 
