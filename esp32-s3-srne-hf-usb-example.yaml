@@ -1,0 +1,957 @@
+# SRNE HF series inverter (tested on a HF2430U60-100, 24V) via its USB port
+# ESP32-S3 DevKit C N16R8 board using USB-OTG. Don't forget to close the USB-OTG jumper!
+#
+# See https://github.com/syssi/esphome-smg-ii/issues/79#issuecomment-3058448729
+# See https://github.com/syssi/esphome-smg-ii/issues/28
+# Register map: docs/SRNE.Solar.Charge.Inverter.MODBUS.Protocol1.96.pdf
+# User manual (panel settings): docs/SRNE.HF24.Solar.Storage.Inverter.User.Manual.V8.2.pdf
+
+substitutions:
+  name: srne-hf
+  friendly_name: ${name}
+  device_description: "Monitor and control a SRNE HF series inverter via USB"
+
+esphome:
+  name: ${name}
+  friendly_name: ${friendly_name}
+  comment: ${device_description}
+  min_version: 2026.9.0
+  project:
+    name: "syssi.esphome-smg-ii"
+    version: 1.6.0
+
+esp32:
+  board: esp32-s3-devkitc-1
+  flash_size: 16MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_ESP32_S3_BOX_BOARD: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  min_auth_mode: WPA2
+
+ota:
+  platform: esphome
+
+logger:
+  hardware_uart: uart0
+  level: INFO
+
+# If you use Home Assistant please remove this `mqtt` section and uncomment the `api` component!
+# The native API has many advantages over MQTT: https://esphome.io/components/api.html#advantages-over-mqtt
+mqtt:
+  broker: !secret mqtt_host
+  username: !secret mqtt_username
+  password: !secret mqtt_password
+  id: mqtt_client
+
+# api:
+
+# The inverter's USB port is a CH340 USB-to-serial bridge
+usb_uart:
+  - type: ch340
+    channels:
+      id: uart_0
+      baud_rate: 9600
+
+modbus:
+  - id: modbus0
+    uart_id: uart_0
+
+modbus_controller:
+  - id: inverter0
+    address: 0x01
+    modbus_id: modbus0
+    update_interval: 10s
+
+  # Static values and lifetime totals: polled less often to keep the 9600 baud link free
+  - id: inverter0_slow
+    address: 0x01
+    modbus_id: modbus0
+    update_interval: 5min
+
+time:
+  - platform: sntp
+    id: sntp_time
+
+button:
+  # Sets the inverter clock from SNTP, so its "today" counters roll over at local midnight
+  - platform: template
+    name: "Sync Clock"
+    id: sync_clock
+    icon: mdi:clock-check-outline
+    entity_category: config
+    on_press:
+      - if:
+          condition:
+            time.has_time:
+              id: sntp_time
+          then:
+            - modbus_client.write_multiple_registers:
+                modbus_id: modbus0
+                address: 0x01
+                start_address: 0x020C
+                # One byte each: year (2 digits) and month, day and hour, minute and second
+                values: !lambda |-
+                  auto now = id(sntp_time).now();
+                  return std::vector<uint16_t>{
+                      (uint16_t) ((now.year % 100) << 8 | now.month),
+                      (uint16_t) (now.day_of_month << 8 | now.hour),
+                      (uint16_t) (now.minute << 8 | now.second),
+                  };
+                # Read the clock back
+                on_response:
+                  - component.update: inverter0_slow
+          else:
+            - logger.log:
+                level: WARN
+                format: "Time isn't synced yet, not setting the inverter clock"
+
+sensor:
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Battery SOC"
+    id: battery_soc
+    register_type: holding
+    address: 0x100
+    unit_of_measurement: "%"
+    value_type: U_WORD
+    device_class: battery
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Battery Voltage"
+    id: battery_voltage
+    address: 0x101
+    unit_of_measurement: "V"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: voltage
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Battery Current"
+    id: battery_current
+    address: 0x102
+    unit_of_measurement: "A"
+    register_type: holding
+    value_type: S_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: -0.1
+    device_class: current
+    state_class: measurement
+
+  - platform: template
+    name: "Battery Power"
+    id: battery_power
+    unit_of_measurement: "W"
+    lambda: |-
+      return (id(battery_voltage).state * id(battery_current).state);
+    accuracy_decimals: 1
+    device_class: power
+    state_class: measurement
+    update_interval: 1s
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Charge Power"
+    id: charge_power
+    address: 0x10E
+    unit_of_measurement: "W"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 0
+    device_class: power
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: grid_voltage
+    name: "Grid Voltage"
+    address: 0x213
+    unit_of_measurement: "V"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: voltage
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: grid_current
+    name: "Grid Current"
+    address: 0x214
+    unit_of_measurement: "A"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: current
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: grid_frequency
+    name: "Grid Frequency"
+    address: 0x215
+    unit_of_measurement: "Hz"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.01
+    device_class: frequency
+    state_class: measurement
+
+  # V x I is apparent power: there's no active grid power register (0x023A returns exception 2)
+  - platform: template
+    name: "Grid Apparent Power"
+    id: grid_apparent_power
+    unit_of_measurement: "VA"
+    accuracy_decimals: 0
+    update_interval: 1s
+    lambda: |-
+      return (id(grid_voltage).state * id(grid_current).state);
+    device_class: apparent_power
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: output_voltage
+    name: "Output Voltage"
+    address: 0x216
+    unit_of_measurement: "V"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: voltage
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: output_inductive_current
+    name: "Output Inductive Current"
+    address: 0x217
+    unit_of_measurement: "A"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: current
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: output_frequency
+    name: "Output Frequency"
+    address: 0x218
+    unit_of_measurement: "Hz"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.01
+    device_class: frequency
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: output_current
+    name: "Output Current"
+    address: 0x219
+    unit_of_measurement: "A"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: current
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: output_power
+    name: "Output Power"
+    address: 0x21B
+    unit_of_measurement: "W"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 0
+    device_class: power
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: output_apparent_power
+    name: "Output Apparent Power"
+    address: 0x21C
+    unit_of_measurement: "VA"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 0
+    device_class: apparent_power
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: grid_charge_current
+    name: "Grid Charge Current"
+    address: 0x21E
+    unit_of_measurement: "A"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: current
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: load_ratio
+    name: "Load Ratio"
+    address: 0x21F
+    unit_of_measurement: "%"
+    register_type: holding
+    value_type: U_WORD
+    icon: mdi:gauge
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: dc_dc_temperature
+    name: "DC-DC Heat Sink Temperature"
+    address: 0x220
+    unit_of_measurement: "°C"
+    register_type: holding
+    value_type: S_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: temperature
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: dc_ac_temperature
+    name: "DC-AC Heat Sink Temperature"
+    address: 0x221
+    unit_of_measurement: "°C"
+    register_type: holding
+    value_type: S_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: temperature
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: transformer_temperature
+    name: "Transformer Temperature"
+    address: 0x222
+    unit_of_measurement: "°C"
+    register_type: holding
+    value_type: S_WORD
+    accuracy_decimals: 1
+    filters:
+      - multiply: 0.1
+    device_class: temperature
+    state_class: measurement
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: battery_charge_today
+    name: "Battery Charge Today"
+    address: 0xF02D
+    unit_of_measurement: "Ah"
+    register_type: holding
+    value_type: U_WORD
+    state_class: total_increasing
+    icon: mdi:battery-arrow-up-outline
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: battery_discharge_today
+    name: "Battery Discharge Today"
+    address: 0xF02E
+    unit_of_measurement: "Ah"
+    register_type: holding
+    value_type: U_WORD
+    state_class: total_increasing
+    icon: mdi:battery-arrow-down-outline
+
+  # Lifetime totals are 2 registers, low word first, like the energy totals below
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    id: battery_charge_total
+    name: "Battery Charge Total"
+    address: 0xF034
+    unit_of_measurement: "Ah"
+    register_type: holding
+    value_type: U_DWORD_R
+    state_class: total_increasing
+    icon: mdi:battery-arrow-up-outline
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    id: battery_discharge_total
+    name: "Battery Discharge Total"
+    address: 0xF036
+    unit_of_measurement: "Ah"
+    register_type: holding
+    value_type: U_DWORD_R
+    state_class: total_increasing
+    icon: mdi:battery-arrow-down-outline
+
+  # Daily counters reset every day: `total` would make Home Assistant record each reset as negative energy
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: output_energy_today
+    name: "Output Energy Today"
+    address: 0xF030
+    unit_of_measurement: "kWh"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    device_class: energy
+    state_class: total_increasing
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: grid_energy_today
+    name: "Grid Energy Today"
+    address: 0xF03D
+    unit_of_measurement: "kWh"
+    register_type: holding
+    value_type: U_WORD
+    accuracy_decimals: 1
+    device_class: energy
+    state_class: total_increasing
+    filters:
+      - multiply: 0.1
+
+  # Lifetime counters are 2 registers, low word first: U_DWORD reads 183900576 kWh, U_WORD wraps at 6553.5 kWh
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: output_energy_total
+    name: "Output Energy Total"
+    address: 0xF03A
+    unit_of_measurement: "kWh"
+    register_type: holding
+    value_type: U_DWORD_R
+    accuracy_decimals: 1
+    device_class: energy
+    state_class: total_increasing
+    filters:
+      - multiply: 0.1
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: grid_energy_total
+    name: "Grid Energy Total"
+    address: 0xF048
+    unit_of_measurement: "kWh"
+    register_type: holding
+    value_type: U_DWORD_R
+    accuracy_decimals: 1
+    device_class: energy
+    state_class: total_increasing
+    filters:
+      - multiply: 0.1
+
+  # Lifetime hours with the output on battery (inverter mode) and on grid (bypass)
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    id: battery_operation_time
+    name: "Battery Operation Time"
+    address: 0xF04A
+    unit_of_measurement: "h"
+    register_type: holding
+    value_type: U_WORD
+    device_class: duration
+    state_class: total_increasing
+    entity_category: diagnostic
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    id: grid_operation_time
+    name: "Grid Operation Time"
+    address: 0xF04B
+    unit_of_measurement: "h"
+    register_type: holding
+    value_type: U_WORD
+    device_class: duration
+    state_class: total_increasing
+    entity_category: diagnostic
+
+# Battery voltages are 12 V equivalents in 0.1 V (x * 0.2 on 24 V, x * 0.4 on 48 V); ranges from the V8.2 manual, 4.2
+number:
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Battery to Grid Voltage"
+    id: battery_to_grid_voltage
+    address: 0xE01B
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "V"
+    entity_category: config
+    min_value: 20
+    max_value: 27
+    step: 0.2
+    lambda: "return x * 0.2;"
+    write_lambda: "return x * 5;"
+    device_class: voltage
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Grid to Battery Voltage"
+    id: grid_to_battery_voltage
+    address: 0xE022
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "V"
+    entity_category: config
+    min_value: 24
+    max_value: 32
+    step: 0.2
+    lambda: "return x * 0.2;"
+    write_lambda: "return x * 5;"
+    device_class: voltage
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Boost Charge Voltage"
+    id: boost_voltage
+    address: 0xE008
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "V"
+    entity_category: config
+    min_value: 24
+    max_value: 31.6
+    step: 0.2
+    lambda: "return x * 0.2;"
+    write_lambda: "return x * 5;"
+    use_write_multiple: true
+    device_class: voltage
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Float Charge Voltage"
+    id: float_voltage
+    address: 0xE009
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "V"
+    entity_category: config
+    min_value: 24
+    max_value: 29.2
+    step: 0.2
+    lambda: "return x * 0.2;"
+    write_lambda: "return x * 5;"
+    device_class: voltage
+
+  # Boost charge time is E012: E00F is the discharge cut-off SOC, used only with BMS communication
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Boost Charging Maximum Time"
+    id: boost_charging_max_time
+    address: 0xE012
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "min"
+    entity_category: config
+    min_value: 5
+    max_value: 900
+    step: 5
+    device_class: duration
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Boost Charging Recovery Voltage"
+    id: boost_charging_recovery_voltage
+    address: 0xE00A
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "V"
+    entity_category: config
+    # The inverter moves the allowed range of this setting with other settings
+    min_value: 25.8
+    max_value: 26.6
+    step: 0.2
+    lambda: "return x * 0.2;"
+    write_lambda: "return x * 5;"
+    device_class: voltage
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Over Discharge Recovery Voltage"
+    id: over_discharge_recovery_voltage
+    address: 0xE00B
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "V"
+    entity_category: config
+    min_value: 22
+    max_value: 31
+    step: 0.2
+    lambda: "return x * 0.2;"
+    write_lambda: "return x * 5;"
+    device_class: voltage
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Under Voltage Warning"
+    id: under_voltage_warning
+    address: 0xE00C
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "V"
+    entity_category: config
+    min_value: 20
+    max_value: 28
+    step: 0.2
+    lambda: "return x * 0.2;"
+    write_lambda: "return x * 5;"
+    device_class: voltage
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Over Discharge Voltage"
+    id: over_discharge_voltage
+    address: 0xE00D
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "V"
+    entity_category: config
+    min_value: 20
+    max_value: 28
+    step: 0.2
+    lambda: "return x * 0.2;"
+    write_lambda: "return x * 5;"
+    device_class: voltage
+
+  # A HF2430U60-100 with battery type LF08 (0xE004 = 8) refuses writes here with Modbus exception 0x0B (permission denied)
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Over Discharge Delay"
+    address: 0xE010
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "s"
+    entity_category: config
+    min_value: 5
+    max_value: 50
+    step: 5
+    device_class: duration
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Discharge Limit Voltage"
+    id: discharge_limit_voltage
+    address: 0xE00E
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "V"
+    entity_category: config
+    min_value: 20
+    max_value: 27.2
+    step: 0.2
+    lambda: "return x * 0.2;"
+    write_lambda: "return x * 5;"
+    device_class: voltage
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Grid Charge Current"
+    address: 0xE205
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "A"
+    entity_category: config
+    min_value: 0
+    max_value: 40
+    step: 1
+    lambda: "return x * 0.1;"
+    write_lambda: "return x * 10;"
+    device_class: current
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Total Charge Current"
+    address: 0xE20A
+    value_type: U_WORD
+    register_type: holding
+    unit_of_measurement: "A"
+    entity_category: config
+    min_value: 0
+    max_value: 100
+    step: 1
+    lambda: "return x * 0.1;"
+    write_lambda: "return x * 10;"
+    device_class: current
+
+select:
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Output Priority"
+    id: output_priority
+    address: 0xE204
+    value_type: U_WORD
+    optionsmap:
+      "Solar": 0
+      "Utility": 1
+      "Solar-Battery-Utility": 2
+    entity_category: config
+    icon: mdi:cog
+
+  # Writes (FC06 and FC16) are accepted but ignored while running; it may need standby (untested)
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "AC Input Voltage Range"
+    address: 0xE20B
+    value_type: U_WORD
+    optionsmap:
+      "Appliance": 0
+      "UPS": 1
+    entity_category: config
+    icon: mdi:cog
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Charge Priority"
+    address: 0xE20F
+    value_type: U_WORD
+    optionsmap:
+      "Solar-Utility": 0
+      "Utility-Solar": 1
+      "Solar and Utility": 2
+      "Solar Only": 3
+    entity_category: config
+    icon: mdi:cog
+
+switch:
+  - platform: modbus_controller
+    use_write_multiple: true
+    modbus_controller_id: inverter0
+    name: "ECO Mode"
+    register_type: holding
+    address: 0xE20C
+    bitmask: 1
+    entity_category: config
+    icon: "mdi:toggle-switch"
+
+  - platform: modbus_controller
+    use_write_multiple: true
+    modbus_controller_id: inverter0
+    name: "Overload Restart"
+    register_type: holding
+    address: 0xE20D
+    bitmask: 1
+    entity_category: config
+    icon: "mdi:toggle-switch"
+
+  - platform: modbus_controller
+    use_write_multiple: true
+    modbus_controller_id: inverter0
+    name: "Over Temperature Restart"
+    register_type: holding
+    address: 0xE20E
+    bitmask: 1
+    entity_category: config
+    icon: "mdi:toggle-switch"
+
+  - platform: modbus_controller
+    use_write_multiple: true
+    modbus_controller_id: inverter0
+    name: "Audible Alarms"
+    register_type: holding
+    address: 0xE210
+    bitmask: 1
+    entity_category: config
+    icon: "mdi:toggle-switch"
+
+  - platform: modbus_controller
+    use_write_multiple: true
+    modbus_controller_id: inverter0
+    name: "Source Change Alarm"
+    register_type: holding
+    address: 0xE211
+    bitmask: 1
+    entity_category: config
+    icon: "mdi:toggle-switch"
+
+  - platform: modbus_controller
+    use_write_multiple: true
+    modbus_controller_id: inverter0
+    name: "Overload Bypass"
+    register_type: holding
+    address: 0xE212
+    bitmask: 1
+    entity_category: config
+    icon: "mdi:toggle-switch"
+
+text_sensor:
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Inverter State"
+    id: inverter_state
+    address: 0x0210
+    register_type: holding
+    raw_encode: HEXBYTES
+    lambda: |-
+      uint16_t value = modbus::helpers::word_from_hex_str(x, 0);
+      switch (value) {
+        case 0: return std::string("Power-up delay");
+        case 1: return std::string("Standby");
+        case 2: return std::string("Initialization");
+        case 3: return std::string("Soft start");
+        case 4: return std::string("Mains powered operation");
+        case 5: return std::string("Inverter powered operation");
+        case 6: return std::string("Inverter to mains");
+        case 7: return std::string("Mains to inverter");
+        case 8: return std::string("Battery activate");
+        case 9: return std::string("Shutdown by user");
+        case 10: return std::string("Fault");
+      }
+      return std::string("Unknown");
+    icon: mdi:information
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    name: "Charge State"
+    id: charge_state
+    address: 0x010B
+    register_type: holding
+    raw_encode: HEXBYTES
+    lambda: |-
+      uint16_t value = modbus::helpers::word_from_hex_str(x, 0);
+      switch (value) {
+        case 0: return std::string("Charge Off");
+        case 1: return std::string("Quick Charge");
+        case 2: return std::string("Constant Voltage Charge");
+        case 4: return std::string("Float Charge");
+        case 6: return std::string("Li Battery Activate");
+        case 8: return std::string("Full");
+      }
+      return std::string("Unknown");
+    icon: mdi:battery-charging
+
+  # Up to 4 active fault codes (0 = none), named as in section 6.2 of the HF manual V8.2.
+  - platform: modbus_controller
+    modbus_controller_id: inverter0
+    id: fault
+    name: "Fault"
+    address: 0x0204
+    register_type: holding
+    response_size: 8
+    raw_encode: HEXBYTES
+    lambda: |-
+      std::string out;
+      for (uint8_t i = 0; i < 4; i++) {
+        uint16_t code = modbus::helpers::word_from_hex_str(x, i * 2);
+        if (code == 0) continue;
+        const char *name;
+        switch (code) {
+          case 1: name = "Battery undervoltage alarm"; break;
+          case 2: name = "Battery discharge overcurrent (software)"; break;
+          case 3: name = "Battery not connected"; break;
+          case 4: name = "Battery undervoltage, discharge stopped"; break;
+          case 5: name = "Battery overcurrent (hardware)"; break;
+          case 6: name = "Charging overvoltage"; break;
+          case 7: name = "Bus overvoltage (hardware)"; break;
+          case 8: name = "Bus overvoltage (software)"; break;
+          case 9: name = "PV overvoltage"; break;
+          case 10: name = "Buck overcurrent (software)"; break;
+          case 11: name = "Buck overcurrent (hardware)"; break;
+          case 12: name = "Mains power down"; break;
+          case 13: name = "Bypass overload"; break;
+          case 14: name = "Inverter overload"; break;
+          case 15: name = "Inverter overcurrent (hardware)"; break;
+          case 17: name = "Inverter short circuit"; break;
+          case 19: name = "Buck heat sink over temperature"; break;
+          case 20: name = "Inverter heat sink over temperature"; break;
+          case 21: name = "Fan failure"; break;
+          case 22: name = "Memory failure"; break;
+          case 23: name = "Model setting error"; break;
+          case 26: name = "AC output backfeeding the AC input"; break;
+          case 29: name = "Internal battery boost circuit failure"; break;
+          case 30: name = "BMS battery capacity below 10%"; break;
+          case 31: name = "BMS battery capacity below 5%"; break;
+          case 32: name = "BMS battery low capacity shutdown"; break;
+          case 58: name = "BMS communication fault"; break;
+          case 60: name = "BMS battery low temperature"; break;
+          case 61: name = "BMS battery over temperature"; break;
+          case 62: name = "BMS battery overcurrent"; break;
+          case 63: name = "BMS battery undervoltage"; break;
+          default: name = "Unknown"; break;
+        }
+        if (!out.empty()) out += ", ";
+        out += str_sprintf("%02u %s", (unsigned) code, name);
+      }
+      return out.empty() ? std::string("None") : out;
+    icon: mdi:alert-circle-outline
+
+  # 0x0014 is the firmware version (531 = 5.31); 0x0015 is the bootloader and 0x0016 the control board
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    name: "Firmware Version"
+    id: firmware_version
+    address: 0x0014
+    register_type: holding
+    raw_encode: HEXBYTES
+    lambda: |-
+      uint16_t v = modbus::helpers::word_from_hex_str(x, 0);
+      return str_sprintf("%u.%02u", (unsigned) (v / 100), (unsigned) (v % 100));
+    icon: mdi:chip
+    entity_category: diagnostic
+
+  # ASCII in the low byte of each register; the default ANSI raw_encode skips the zero high bytes
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    name: "Serial Number"
+    id: serial_number
+    address: 0x0035
+    register_type: holding
+    response_size: 40
+    icon: mdi:barcode
+    entity_category: diagnostic
+
+  - platform: modbus_controller
+    modbus_controller_id: inverter0_slow
+    name: "Clock"
+    id: inverter_clock
+    address: 0x020C
+    register_type: holding
+    response_size: 6
+    raw_encode: HEXBYTES
+    lambda: |-
+      uint16_t ym = modbus::helpers::word_from_hex_str(x, 0);
+      uint16_t dh = modbus::helpers::word_from_hex_str(x, 2);
+      uint16_t ms = modbus::helpers::word_from_hex_str(x, 4);
+      return str_sprintf("20%02u-%02u-%02u %02u:%02u:%02u", (unsigned) (ym >> 8), (unsigned) (ym & 0xFF),
+                         (unsigned) (dh >> 8), (unsigned) (dh & 0xFF), (unsigned) (ms >> 8), (unsigned) (ms & 0xFF));
+    icon: mdi:clock-outline
+    entity_category: diagnostic
