@@ -173,7 +173,7 @@ sensor:
     unit_of_measurement: "W"
     register_type: holding
     value_type: U_WORD
-    accuracy_decimals: 1
+    accuracy_decimals: 0
     device_class: power
     state_class: measurement
 
@@ -386,6 +386,7 @@ sensor:
     unit_of_measurement: "Ah"
     register_type: holding
     value_type: U_WORD
+    state_class: total_increasing
     icon: mdi:battery-arrow-up-outline
 
   - platform: modbus_controller
@@ -396,6 +397,7 @@ sensor:
     unit_of_measurement: "Ah"
     register_type: holding
     value_type: U_WORD
+    state_class: total_increasing
     icon: mdi:battery-arrow-down-outline
 
   # Lifetime totals are 2 registers, low word first, like the energy totals below
